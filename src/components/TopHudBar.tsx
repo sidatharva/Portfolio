@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Box,
   FileText,
+  Maximize2,
+  Minimize2,
   Plus,
   SlidersHorizontal,
   Sparkles,
@@ -48,7 +50,22 @@ export function TopHudBar({
   onToggleSound,
 }: TopHudBarProps) {
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const activeStation = WAYPOINTS[activeIndex] ?? WAYPOINTS[0];
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleToggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      void document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  };
 
   return (
     <header className="fixed top-0 right-0 left-0 z-40 flex items-start justify-between gap-2 px-4 py-3 sm:px-6 pointer-events-none">
@@ -69,6 +86,22 @@ export function TopHudBar({
 
       {/* Right Clean Action Bar + Collapsible Options Console */}
       <div className="pointer-events-auto relative flex items-center gap-2">
+        {!plainView && typeof document !== 'undefined' && document.fullscreenEnabled && (
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            className="inline-flex items-center justify-center rounded-full border border-white/25 bg-[#0c1428]/88 p-2 text-amber-100 shadow-lg transition hover:bg-[#13203d] cursor-pointer"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5 text-pink-200" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5 text-pink-200" />
+            )}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onTogglePlainView}

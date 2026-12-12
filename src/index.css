@@ -64,6 +64,15 @@
   background: rgba(249, 168, 212, 0.6);
 }
 
+/* Edge-to-edge full screen in 3D mode (no scrollbar gutter) */
+html.scene-fullscreen-fit {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html.scene-fullscreen-fit::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes stamp-in {
   0% {
     transform: scale(1.6) rotate(-8deg);

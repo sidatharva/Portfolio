@@ -29,7 +29,7 @@ export const SeaTrainScene = memo(function SeaTrainScene({
   // Drop render resolution automatically if the device can't hold a smooth frame rate
   const [dpr, setDpr] = useState(1.5);
   return (
-    <div className="fixed inset-0 z-0">
+    <div className="fixed inset-0 z-0 h-dvh w-screen">
       <Canvas
         dpr={dpr}
         camera={{ fov: 46, near: 0.2, far: 420, position: [-1.6, 2.3, -1.2] }}

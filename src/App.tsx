@@ -48,6 +48,12 @@ export function App() {
   const [passOpen, setPassOpen] = useState(false);
   const [uploaderOpen, setUploaderOpen] = useState(false);
 
+  // Hide browser scrollbar chrome in 3D view so the canvas spans edge-to-edge full screen
+  useEffect(() => {
+    document.documentElement.classList.toggle('scene-fullscreen-fit', !plainView);
+    return () => document.documentElement.classList.remove('scene-fullscreen-fit');
+  }, [plainView]);
+
   const [customProjects, setCustomProjects] = useState<ProjectItem[]>(() => loadCustomProjects());
   const [githubProjects, setGithubProjects] = useState<ProjectItem[]>([]);
   const [syncingGitHub, setSyncingGitHub] = useState(false);
