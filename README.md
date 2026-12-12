@@ -4,8 +4,10 @@ An interactive 3D train journey through a sunlit sakura meadow and coastal bay, 
 
 ## Highlights
 
-- **Cinematic Follow Camera**: Opens on a close-up of the train driver (`#intro`), then a single continuous camera rides alongside the train, orbiting smoothly from one station's framing to the next (`#about`, `#projects`, `#experience`, `#milestones`, `#contact`).
-- **Living Sky**: Custom GLSL sky with layered distant mountains, drifting anime clouds, and a day-to-sunset journey that ends under the first evening stars, finished with bloom, vignette and ACES tone mapping.
+- **Boarding Opening**: The journey opens on the driver waiting on a wooden pier beside the intro card. He waves, and when you start the tour he walks over, climbs into the cab and takes his seat before the train departs.
+- **Cinematic Follow Camera**: One continuous camera rides alongside the train, orbiting smoothly from one station's framing to the next (`#about`, `#projects`, `#experience`, `#milestones`, `#contact`). Motion uses a critically damped spring and eased multi-leg rides, so the train always pulls away and brakes without jolts.
+- **Station-by-Station Navigation**: One scroll flick, swipe, arrow key, Space or button press rides the train to the next station; quick repeated presses chain onward from the destination, Back/Forward ride between visited stations, Home/End jump to the ends, and stray scrolling settles onto the nearest stop. Scrollable cards keep scrolling their own content.
+- **Living Sky & Sea**: Custom GLSL sky with layered distant mountains, drifting anime clouds, and a day-to-sunset journey that ends under the first evening stars; low-poly islands with a lighthouse and a flock of gulls gliding alongside the train. Finished with bloom, vignette and ACES tone mapping, with automatic resolution scaling on slower devices.
 - **Curated Projects & Previews**: Showcases ReLang, Friday, StudyHub, and UPI Payments Analytics with visual preview cards (`public/previews/`) and curated GitHub sync (only repos tagged with the `portfolio` topic or listed in the curated allowlist).
 - **Accessible & Resilient Fallbacks**:
   - Lazy-loaded 3D scene (`React.lazy` + `Suspense`) with WebGL `ErrorBoundary` fallback to **2D Lite Mode**.

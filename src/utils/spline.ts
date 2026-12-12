@@ -23,20 +23,68 @@ export const lookAtCurve = new THREE.CatmullRomCurve3(
 );
 
 /**
- * Maps scroll progress (0..1) smoothly along the railway track spline.
+ * Share of the first leg (0 → first station) spent on the opening scene: the driver
+ * stands on the pier beside the intro card, then walks over and boards the cab.
+ * The train only departs once boarding is complete.
  */
-export function getTrainTFromProgress(progress: number): number {
+export const BOARDING_END = 0.075;
+
+/** 0..1 progress of the driver's boarding animation. */
+export function getBoardingProgress(progress: number): number {
+  return THREE.MathUtils.clamp(progress / BOARDING_END, 0, 1);
+}
+
+/**
+ * Which leg of the journey we are on (from station i to i+1) and how far along it (0..1).
+ * The first leg starts only after boarding. Shared by the train and the camera so they
+ * always agree on where the train is.
+ */
+export function getJourneySegment(progress: number): { i: number; alpha: number } {
   const p = THREE.MathUtils.clamp(progress, 0, 1);
   for (let i = 0; i < WAYPOINTS.length - 1; i++) {
-    const curr = WAYPOINTS[i];
-    const next = WAYPOINTS[i + 1];
-    if (p >= curr.progress && p <= next.progress) {
-      const span = Math.max(0.0001, next.progress - curr.progress);
-      const alpha = (p - curr.progress) / span;
-      return THREE.MathUtils.lerp(curr.trainT, next.trainT, alpha);
+    const start = i === 0 ? WAYPOINTS[0].progress + BOARDING_END : WAYPOINTS[i].progress;
+    const end = WAYPOINTS[i + 1].progress;
+    if (p <= end) {
+      return { i, alpha: THREE.MathUtils.clamp((p - start) / Math.max(0.0001, end - start), 0, 1) };
     }
   }
-  return WAYPOINTS[WAYPOINTS.length - 1].trainT;
+  return { i: WAYPOINTS.length - 2, alpha: 1 };
+}
+
+/**
+ * Maps scroll progress (0..1) to a position along the railway track spline.
+ * Linear within each leg so a ride across several stops never stalls at the ones in between;
+ * departure and braking come from the navigation tween and the progress spring.
+ */
+export function getTrainTFromProgress(progress: number): number {
+  const { i, alpha } = getJourneySegment(progress);
+  return THREE.MathUtils.lerp(WAYPOINTS[i].trainT, WAYPOINTS[i + 1].trainT, alpha);
+}
+
+/**
+ * Critically damped spring (Unity-style SmoothDamp): starts and stops without jerks and
+ * settles without the long crawl of plain exponential damping.
+ */
+export function smoothDamp(
+  current: number,
+  target: number,
+  velocity: { v: number },
+  smoothTime: number,
+  dt: number
+): number {
+  const omega = 2 / Math.max(0.0001, smoothTime);
+  const x = omega * dt;
+  const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const change = current - target;
+  const temp = (velocity.v + omega * change) * dt;
+  velocity.v = (velocity.v - omega * temp) * exp;
+  let output = target + (change + temp) * exp;
+  // Prevent overshoot
+  if ((target - current > 0) === (output > target)) {
+    output = target;
+    velocity.v = 0;
+  }
+  return output;
 }
 
 /**

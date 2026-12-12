@@ -5,9 +5,11 @@ interface RouteMiniMapProps {
   progress: number;
   activeIndex: number;
   onSelectStation: (index: number) => void;
+  /** Next/previous station, counted from where the train is heading */
+  onStep: (dir: 1 | -1) => void;
 }
 
-export function RouteMiniMap({ progress, activeIndex, onSelectStation }: RouteMiniMapProps) {
+export function RouteMiniMap({ progress, activeIndex, onSelectStation, onStep }: RouteMiniMapProps) {
   return (
     <nav
       aria-label="Station route dock"
@@ -17,7 +19,7 @@ export function RouteMiniMap({ progress, activeIndex, onSelectStation }: RouteMi
         <button
           type="button"
           disabled={activeIndex === 0}
-          onClick={() => onSelectStation(Math.max(0, activeIndex - 1))}
+          onClick={() => onStep(-1)}
           aria-label="Previous station"
           className="rounded-full p-1 text-amber-100/80 transition hover:bg-white/10 hover:text-amber-50 disabled:opacity-30 cursor-pointer disabled:cursor-default"
         >
@@ -57,7 +59,7 @@ export function RouteMiniMap({ progress, activeIndex, onSelectStation }: RouteMi
         <button
           type="button"
           disabled={activeIndex === WAYPOINTS.length - 1}
-          onClick={() => onSelectStation(Math.min(WAYPOINTS.length - 1, activeIndex + 1))}
+          onClick={() => onStep(1)}
           aria-label="Next station"
           className="rounded-full p-1 text-amber-100/80 transition hover:bg-white/10 hover:text-amber-50 disabled:opacity-30 cursor-pointer disabled:cursor-default"
         >

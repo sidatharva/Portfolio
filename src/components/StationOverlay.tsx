@@ -29,6 +29,8 @@ interface StationOverlayProps {
   projects: ProjectItem[];
   syncingGitHub: boolean;
   onSelectStation: (index: number) => void;
+  /** Next/previous station, counted from where the train is heading */
+  onStep: (dir: 1 | -1) => void;
   onOpenPlainView: () => void;
   onOpenUploader: () => void;
   onRefreshGitHub: () => void;
@@ -43,6 +45,7 @@ export function StationOverlay({
   projects,
   syncingGitHub,
   onSelectStation,
+  onStep,
   onOpenPlainView,
   onOpenUploader,
   onRefreshGitHub,
@@ -488,7 +491,7 @@ export function StationOverlay({
           <button
             type="button"
             disabled={stationIndex === 0}
-            onClick={() => onSelectStation(Math.max(0, stationIndex - 1))}
+            onClick={() => onStep(-1)}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 transition hover:text-white disabled:opacity-30 cursor-pointer disabled:cursor-default"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -498,7 +501,7 @@ export function StationOverlay({
           <button
             type="button"
             disabled={stationIndex === WAYPOINTS.length - 1}
-            onClick={() => onSelectStation(Math.min(WAYPOINTS.length - 1, stationIndex + 1))}
+            onClick={() => onStep(1)}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-pink-200 transition hover:text-pink-100 disabled:opacity-30 cursor-pointer disabled:cursor-default"
           >
             <span>Next</span>

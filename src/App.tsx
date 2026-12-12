@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { WAYPOINTS } from './config/waypoints';
 import { PORTFOLIO_DATA, type ProjectItem } from './config/portfolio';
 import { detectLitePreference, getActiveStation } from './utils/spline';
+import { useStationNavigator } from './hooks/useStationNavigator';
 import {
   fetchGitHubProjects,
   isEditMode,
@@ -23,15 +24,6 @@ import { IntroCurtain } from './components/IntroCurtain';
 const SeaTrainScene = lazy(() =>
   import('./scene/SeaTrainScene').then((m) => ({ default: m.SeaTrainScene }))
 );
-
-function getStationIndexFromHash(hash: string): number {
-  const clean = hash.replace(/^#/, '').toLowerCase();
-  if (!clean) return 0;
-  const idx = WAYPOINTS.findIndex(
-    (wp) => wp.sectionLabel.toLowerCase() === clean || wp.id.toLowerCase() === clean
-  );
-  return idx >= 0 ? idx : 0;
-}
 
 function SceneLoadingFallback() {
   return (
@@ -100,7 +92,6 @@ export function App() {
   const targetProgressRef = useRef(0);
   const smoothProgressRef = useRef(0);
   const lastChimeIndexRef = useRef(0);
-  const tweenRafRef = useRef<number | null>(null);
 
   const [uiProgress, setUiProgress] = useState(0);
   const [visitedIds, setVisitedIds] = useState<Set<string>>(() => new Set([WAYPOINTS[0].id]));
@@ -109,15 +100,6 @@ export function App() {
     () => getActiveStation(uiProgress),
     [uiProgress]
   );
-
-  // Sync URL hash cleanly on arrival at a station without fighting manual scrolling
-  useEffect(() => {
-    if (plainView || strength < 0.72) return;
-    const hash = `#${station.sectionLabel.toLowerCase()}`;
-    if (window.location.hash !== hash) {
-      window.history.replaceState(null, '', hash);
-    }
-  }, [plainView, station.sectionLabel, strength]);
 
   // Mark station visited & chime on arrival
   useEffect(() => {
@@ -151,118 +133,20 @@ export function App() {
     return () => cancelAnimationFrame(raf);
   }, [envPref.reducedMotion, liteMode, plainView]);
 
-  // Sync browser scroll with targetProgressRef
-  useEffect(() => {
-    if (plainView) return;
+  // Station-by-station navigation: wheel/swipe/keys/buttons ride to the next stop smoothly
+  const { goTo, step, destination } = useStationNavigator({
+    mode: plainView ? 'off' : passOpen || uploaderOpen ? 'blocked' : 'active',
+    reducedMotion: envPref.reducedMotion,
+    targetProgressRef,
+    smoothProgressRef,
+    onJump: setUiProgress,
+  });
 
-    const handleScroll = () => {
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const p = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
-      targetProgressRef.current = p;
-    };
-
-    const cancelAutoTween = () => {
-      if (tweenRafRef.current !== null) {
-        cancelAnimationFrame(tweenRafRef.current);
-        tweenRafRef.current = null;
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('wheel', cancelAutoTween, { passive: true });
-    window.addEventListener('touchstart', cancelAutoTween, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('wheel', cancelAutoTween);
-      window.removeEventListener('touchstart', cancelAutoTween);
-      cancelAutoTween();
-    };
-  }, [plainView]);
-
-  // Navigate to a station (instant under prefers-reduced-motion, gentle ease-in-out otherwise)
-  const handleSelectStation = useCallback(
-    (index: number, pushHistory = true) => {
-      const wp = WAYPOINTS[index];
-      if (!wp) return;
-      if (tweenRafRef.current !== null) {
-        cancelAnimationFrame(tweenRafRef.current);
-        tweenRafRef.current = null;
-      }
-
-      if (pushHistory) {
-        const nextHash = `#${wp.sectionLabel.toLowerCase()}`;
-        if (window.location.hash !== nextHash) {
-          window.history.pushState(null, '', nextHash);
-        }
-      }
-
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const startY = window.scrollY;
-      const endY = wp.progress * maxScroll;
-
-      if (envPref.reducedMotion || Math.abs(endY - startY) < 2) {
-        window.scrollTo(0, endY);
-        targetProgressRef.current = wp.progress;
-        smoothProgressRef.current = wp.progress;
-        setUiProgress(wp.progress);
-        return;
-      }
-
-      const stopsDelta = Math.abs(wp.progress - targetProgressRef.current) / 0.2;
-      const duration = Math.min(2800, Math.max(1450, 1450 + (stopsDelta - 1) * 320));
-      const startTime = performance.now();
-
-      const step = (now: number) => {
-        const t = Math.min(1, (now - startTime) / duration);
-        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-        window.scrollTo(0, startY + (endY - startY) * eased);
-        if (t < 1) {
-          tweenRafRef.current = requestAnimationFrame(step);
-        } else {
-          tweenRafRef.current = null;
-        }
-      };
-
-      tweenRafRef.current = requestAnimationFrame(step);
-    },
-    [envPref.reducedMotion]
-  );
-
-  // Support deep links (#projects, #contact) on load & browser Back/Forward buttons
-  useEffect(() => {
-    const syncFromHash = () => {
-      if (!window.location.hash) return;
-      const idx = getStationIndexFromHash(window.location.hash);
-      const wp = WAYPOINTS[idx];
-      if (!wp) return;
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      window.scrollTo(0, wp.progress * maxScroll);
-      targetProgressRef.current = wp.progress;
-      smoothProgressRef.current = wp.progress;
-      setUiProgress(wp.progress);
-    };
-
-    syncFromHash();
-    window.addEventListener('hashchange', syncFromHash);
-    return () => window.removeEventListener('hashchange', syncFromHash);
-  }, []);
-
-  // Keyboard arrow navigation between stations
-  useEffect(() => {
-    if (plainView || passOpen || uploaderOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
-        e.preventDefault();
-        handleSelectStation(Math.min(WAYPOINTS.length - 1, activeIndex + 1));
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-        e.preventDefault();
-        handleSelectStation(Math.max(0, activeIndex - 1));
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeIndex, handleSelectStation, passOpen, plainView, uploaderOpen]);
+  // Stable handler so the memoised 3D scene is not re-rendered on every progress update
+  const selectStation = useCallback((idx: number) => goTo(idx), [goTo]);
+  // Where the train is heading (while riding) or where it is
+  const navIndex = destination ?? activeIndex;
+  const stepStation = useCallback((dir: 1 | -1) => step(dir), [step]);
 
   const handleToggleSound = () => {
     const next = seaAudio.toggle();
@@ -306,7 +190,7 @@ export function App() {
             <LiteScene2D
               progress={uiProgress}
               activeIndex={activeIndex}
-              onSelectStation={(idx) => handleSelectStation(idx)}
+              onSelectStation={selectStation}
             />
           ) : (
             <WebGLErrorBoundary onError={() => setLiteMode(true)}>
@@ -316,7 +200,7 @@ export function App() {
                   smoothProgressRef={smoothProgressRef}
                   greyboxMode={greyboxMode}
                   onProgressTick={setUiProgress}
-                  onSelectStation={(idx) => handleSelectStation(idx)}
+                  onSelectStation={selectStation}
                 />
               </Suspense>
             </WebGLErrorBoundary>
@@ -329,7 +213,8 @@ export function App() {
             editMode={editMode}
             projects={allProjects}
             syncingGitHub={syncingGitHub}
-            onSelectStation={(idx) => handleSelectStation(idx)}
+            onSelectStation={selectStation}
+            onStep={stepStation}
             onOpenPlainView={() => setPlainView(true)}
             onOpenUploader={() => setUploaderOpen(true)}
             onRefreshGitHub={() => void handleRefreshGitHub(true)}
@@ -338,15 +223,16 @@ export function App() {
 
           <RouteMiniMap
             progress={uiProgress}
-            activeIndex={activeIndex}
-            onSelectStation={(idx) => handleSelectStation(idx)}
+            activeIndex={navIndex}
+            onSelectStation={selectStation}
+            onStep={stepStation}
           />
 
           <PassengerPassModal
             isOpen={passOpen}
             visitedIds={visitedIds}
             onClose={() => setPassOpen(false)}
-            onSelectStation={(idx) => handleSelectStation(idx)}
+            onSelectStation={selectStation}
           />
         </>
       )}

@@ -1,3 +1,4 @@
+import { memo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { EffectComposer, Bloom, Vignette, SMAA, ToneMapping } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
@@ -7,6 +8,8 @@ import { SeaTrain } from './SeaTrain';
 import { StationLandmarks } from './StationLandmarks';
 import { AtmosphereParticles } from './AtmosphereParticles';
 import { CameraRig } from './CameraRig';
+import { DistantScenery } from './DistantScenery';
+import { PerformanceMonitor } from '@react-three/drei';
 
 interface SeaTrainSceneProps {
   targetProgressRef: React.MutableRefObject<number>;
@@ -16,28 +19,32 @@ interface SeaTrainSceneProps {
   onSelectStation: (index: number) => void;
 }
 
-export function SeaTrainScene({
+export const SeaTrainScene = memo(function SeaTrainScene({
   targetProgressRef,
   smoothProgressRef,
   greyboxMode,
   onProgressTick,
   onSelectStation,
 }: SeaTrainSceneProps) {
+  // Drop render resolution automatically if the device can't hold a smooth frame rate
+  const [dpr, setDpr] = useState(1.5);
   return (
     <div className="fixed inset-0 z-0">
       <Canvas
-        dpr={[1, 1.5]}
+        dpr={dpr}
         camera={{ fov: 46, near: 0.2, far: 420, position: [-1.6, 2.3, -1.2] }}
         gl={{
           antialias: false,
           powerPreference: 'high-performance',
         }}
       >
+        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.5)} />
         <OceanAndSky progressRef={smoothProgressRef} greyboxMode={greyboxMode} />
         <SubmergedRailway greyboxMode={greyboxMode} />
         <SeaTrain progressRef={smoothProgressRef} greyboxMode={greyboxMode} />
         <StationLandmarks greyboxMode={greyboxMode} onSelectStation={onSelectStation} />
         <AtmosphereParticles greyboxMode={greyboxMode} />
+        {!greyboxMode && <DistantScenery />}
         <CameraRig
           targetProgressRef={targetProgressRef}
           smoothProgressRef={smoothProgressRef}
@@ -54,4 +61,4 @@ export function SeaTrainScene({
       </Canvas>
     </div>
   );
-}
+});
