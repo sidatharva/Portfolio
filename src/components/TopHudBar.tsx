@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Box,
   FileText,
@@ -15,6 +15,40 @@ import {
 } from 'lucide-react';
 import { PORTFOLIO_DATA } from '../config/portfolio';
 import { WAYPOINTS } from '../config/waypoints';
+
+
+// Fullscreen helpers with the webkit-prefixed fallback that Safari on iPad/macOS still needs
+type WebkitDocument = Document & {
+  webkitFullscreenEnabled?: boolean;
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+};
+type WebkitElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+
+const fullscreenSupported =
+  typeof document !== 'undefined' &&
+  Boolean(document.fullscreenEnabled || (document as WebkitDocument).webkitFullscreenEnabled);
+
+function getFullscreenElement(): Element | null {
+  return document.fullscreenElement ?? (document as WebkitDocument).webkitFullscreenElement ?? null;
+}
+
+function toggleFullscreen() {
+  const doc = document as WebkitDocument;
+  const root = document.documentElement as WebkitElement;
+  try {
+    if (!getFullscreenElement()) {
+      if (root.requestFullscreen) void root.requestFullscreen().catch(() => {});
+      else void root.webkitRequestFullscreen?.();
+    } else if (document.exitFullscreen) {
+      void document.exitFullscreen().catch(() => {});
+    } else {
+      void doc.webkitExitFullscreen?.();
+    }
+  } catch {
+    // Fullscreen can be refused (e.g. inside an iframe); the page keeps working normally
+  }
+}
 
 interface TopHudBarProps {
   activeIndex: number;
@@ -54,18 +88,33 @@ export function TopHudBar({
   const activeStation = WAYPOINTS[activeIndex] ?? WAYPOINTS[0];
 
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFsChange = () => setIsFullscreen(Boolean(getFullscreenElement()));
     document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
   }, []);
 
-  const handleToggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      void document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      void document.exitFullscreen?.().catch(() => {});
-    }
-  };
+  const handleToggleFullscreen = useCallback(() => {
+    toggleFullscreen();
+  }, []);
+
+  // "F" toggles fullscreen (Esc already exits it natively)
+  useEffect(() => {
+    if (plainView || !fullscreenSupported) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'f' && e.key !== 'F') return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      const el = e.target instanceof Element ? e.target : null;
+      if (el?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      toggleFullscreen();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [plainView]);
 
   return (
     <header className="fixed top-0 right-0 left-0 z-40 flex items-start justify-between gap-2 px-4 py-3 sm:px-6 pointer-events-none">
@@ -86,12 +135,12 @@ export function TopHudBar({
 
       {/* Right Clean Action Bar + Collapsible Options Console */}
       <div className="pointer-events-auto relative flex items-center gap-2">
-        {!plainView && typeof document !== 'undefined' && document.fullscreenEnabled && (
+        {!plainView && fullscreenSupported && (
           <button
             type="button"
             onClick={handleToggleFullscreen}
             aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            title={isFullscreen ? 'Exit fullscreen (F or Esc)' : 'Fullscreen (F)'}
             className="inline-flex items-center justify-center rounded-full border border-white/25 bg-[#0c1428]/88 p-2 text-amber-100 shadow-lg transition hover:bg-[#13203d] cursor-pointer"
           >
             {isFullscreen ? (

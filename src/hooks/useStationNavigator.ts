@@ -111,6 +111,10 @@ export function useStationNavigator({ mode, reducedMotion, targetProgressRef, sm
   const [destination, setDestination] = useState<number | null>(null);
   /** Our own scrollTo calls also fire scroll events; ignore those for snapping. */
   const selfScrollUntilRef = useRef(0);
+  /** Progress of the station the train last stopped at (survives window resizes). */
+  const restingProgressRef = useRef(0);
+  /** Viewport height the scroll position was last laid out for. */
+  const viewportHeightRef = useRef(typeof window === 'undefined' ? 0 : window.innerHeight);
 
   const cancelRide = useCallback(() => {
     if (rafRef.current !== null) {
@@ -130,6 +134,7 @@ export function useStationNavigator({ mode, reducedMotion, targetProgressRef, sm
   /** Ride finished at a station: keep the address bar in step without adding history. */
   const arrive = useCallback(
     (index: number) => {
+      restingProgressRef.current = WAYPOINTS[index].progress;
       if (window.location.hash !== stationHash(index)) {
         window.history.replaceState(null, '', stationHash(index));
       }
@@ -221,7 +226,29 @@ export function useStationNavigator({ mode, reducedMotion, targetProgressRef, sm
   useEffect(() => {
     if (mode === 'off') return;
     let snapTimer = 0;
+    let resizeFrame = 0;
+
+    // The ride position lives in the scroll offset (pixels), so a viewport resize (entering or
+    // leaving fullscreen, rotating a phone, the mobile address bar) would silently move the train.
+    // When resting at a station, put the scroll offset back where that station is.
+    const restoreAfterResize = () => {
+      viewportHeightRef.current = window.innerHeight;
+      if (rafRef.current !== null) return; // an active ride recomputes positions every frame
+      selfScrollUntilRef.current = performance.now() + 250;
+      targetProgressRef.current = restingProgressRef.current;
+      window.scrollTo(0, restingProgressRef.current * maxScroll());
+    };
+    const onResize = () => {
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(restoreAfterResize);
+    };
+
     const onScroll = () => {
+      if (window.innerHeight !== viewportHeightRef.current) {
+        // Scroll clamped by a resize: restore instead of treating it as a scroll
+        onResize();
+        return;
+      }
       targetProgressRef.current = currentProgress();
       if (rafRef.current !== null || performance.now() < selfScrollUntilRef.current) return;
       window.clearTimeout(snapTimer);
@@ -233,9 +260,14 @@ export function useStationNavigator({ mode, reducedMotion, targetProgressRef, sm
       }, 180);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    document.addEventListener('fullscreenchange', onResize);
     return () => {
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('fullscreenchange', onResize);
       window.clearTimeout(snapTimer);
+      cancelAnimationFrame(resizeFrame);
     };
   }, [goTo, mode, targetProgressRef]);
 
