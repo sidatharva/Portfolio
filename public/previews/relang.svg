@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#091124" />
+  <rect x="24" y="24" width="592" height="312" rx="16" fill="#0f1b36" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="2" />
+  <!-- Hand landmark skeleton visualization -->
+  <g stroke="#38bdf8" stroke-width="3" fill="none" stroke-linecap="round">
+    <path d="M230 270 L230 215 L180 180 L150 155" />
+    <path d="M230 215 L205 145 L200 100" />
+    <path d="M230 215 L238 135 L240 86" />
+    <path d="M230 215 L268 145 L276 102" />
+    <path d="M230 215 L292 175 L308 145" />
+  </g>
+  <g fill="#f9a8d4">
+    <circle cx="230" cy="270" r="6" /><circle cx="230" cy="215" r="6" />
+    <circle cx="180" cy="180" r="5" /><circle cx="150" cy="155" r="6" />
+    <circle cx="205" cy="145" r="5" /><circle cx="200" cy="100" r="6" />
+    <circle cx="238" cy="135" r="5" /><circle cx="240" cy="86" r="6" />
+    <circle cx="268" cy="145" r="5" /><circle cx="276" cy="102" r="6" />
+    <circle cx="292" cy="175" r="5" /><circle cx="308" cy="145" r="6" />
+  </g>
+  <rect x="355" y="74" width="225" height="212" rx="12" fill="#091124" stroke="#ffffff" stroke-opacity="0.12" />
+  <text x="380" y="114" fill="#7dd3fc" font-family="monospace" font-size="14">MEDIAPIPE • 21 LANDMARKS</text>
+  <text x="380" y="160" fill="#ffffff" font-family="system-ui, sans-serif" font-size="34" font-weight="800">ReLang</text>
+  <text x="380" y="196" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="16">Real-Time Hand Gesture</text>
+  <text x="380" y="218" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="16">Recognition Pipeline</text>
+  <rect x="380" y="240" width="145" height="28" rx="6" fill="#34d399" fill-opacity="0.18" />
+  <text x="394" y="259" fill="#6ee7b7" font-family="monospace" font-size="13" font-weight="700">~95% ACCURACY</text>
+</svg>
